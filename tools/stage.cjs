@@ -105,7 +105,7 @@ function validateSources(root = projectRoot) {
       fs.readFileSync(regularFile(root, relative)),
     ]),
   );
-  validateNotes(contents.get("notes.js").toString("utf8"));
+  if (contents.has("notes.js")) validateNotes(contents.get("notes.js").toString("utf8"));
   const checkResource = (resource, file) => {
     if (/^(?:#|data:|https:\/\/)/i.test(resource)) return null;
     if (/^(?:[a-z]+:|\/|\\)/i.test(resource)) {
@@ -190,7 +190,7 @@ function validateSources(root = projectRoot) {
 function stageSite(root = projectRoot) {
   const contents = validateSources(root);
   const dist = path.join(root, "dist");
-  const destination = path.join(dist, "site");
+  const destination = path.join(dist, "client");
   // Check both output directories before any file operation.
   for (const target of [dist, destination]) {
     if (
@@ -229,7 +229,7 @@ if (require.main === module) {
   try {
     const result = stageSite();
     console.log(
-      `Prepared ${result.files.length} public files (${result.bytes.toLocaleString()} bytes) in dist/site.`,
+      `Prepared ${result.files.length} public files (${result.bytes.toLocaleString()} bytes) in dist/client.`,
     );
   } catch (error) {
     console.error(`The site is not ready: ${error.message}`);

@@ -1,0 +1,13 @@
+const assert=require('node:assert/strict'),B=require('../js/backup.js');
+const state={version:1,pings:[{species:'cyclosecta',uid:'test-1',seed:42,bowl:0,bloom:true,gardenPosition:[200,170]}],bowls:Array.from({length:6},(_,i)=>({id:i,type:'round',color:'cream',shelf:Math.floor(i/2),rock:100+i})),finish:'chalk',lighting:'day',day:'2026-11-09',draws:0,gardens:0};
+const ids=['cyclosecta'];const map=new Map([[B.keys.wishlist,JSON.stringify([{name:'A ping',note:'From her wishlist',priority:'Dream plant'}])],[B.keys.theme,'dark']]);
+let fail=false;const storage={getItem:k=>map.get(k)??null,setItem(k,v){if(fail&&k===B.keys.wishlist){fail=false;throw Error('Quota exceeded');}map.set(k,v);},removeItem:k=>map.delete(k)};
+const envelope=B.create(state,['cyclosecta'],storage),parsed=B.parse(JSON.stringify(envelope),ids);B.restore(parsed,storage);assert.deepEqual(JSON.parse(map.get(B.keys.collection)),state);assert.equal(map.get(B.keys.theme),'dark');assert.equal(JSON.parse(map.get(B.keys.wishlist))[0].name,'A ping');
+const legacy=B.parse({...state,pings:[{...state.pings[0],owned:true}]},ids);assert.deepEqual(legacy.realOwned,['cyclosecta']);B.restore(legacy,storage);assert.equal(map.get(B.keys.theme),'dark');assert.equal(JSON.parse(map.get(B.keys.wishlist)).length,1);
+for(const bad of [{...envelope,version:3},{...envelope,realOwned:['unknown']},{...envelope,wishlist:[{name:'x',note:'x',priority:'invalid'}]},{...envelope,collection:{...state,pings:[{...state.pings[0],species:'unknown'}]}},{...envelope,collection:{...state,pings:[state.pings[0],state.pings[0]]}},{...envelope,collection:{...state,pings:[{...state.pings[0],gardenPosition:[999,999]}]}}])assert.throws(()=>B.parse(bad,ids));
+const before=new Map(map);fail=true;assert.throws(()=>B.restore({...parsed,collection:{...state,finish:'oak'}},storage));assert.deepEqual(map,before);
+console.log('PASS full backup round trip, legacy compatibility, unsupported data rejection, rollback after storage failure');
+const linked={...envelope,wishlist:[{...envelope.wishlist[0],url:'https://example.com/ping'}]};
+assert.equal(B.parse(linked,ids).wishlist[0].url,'https://example.com/ping');
+assert.throws(()=>B.parse({...linked,wishlist:[{...linked.wishlist[0],url:'javascript:alert(1)'}]},ids));
+console.log('PASS optional shop links preserved; unsafe links rejected');
